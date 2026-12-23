@@ -17,6 +17,7 @@
       "matchPackageNames": ["commons-fileupload:commons-fileupload"],
       "enabled": true,
       "dependencyDashboardApproval": true,
+      "commitMessageSuffix": "(Dependency Dashboard)",
       "allowedVersions": "/^1[.]5$/"
     }
   ]
