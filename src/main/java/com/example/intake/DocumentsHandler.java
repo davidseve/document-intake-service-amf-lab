@@ -34,6 +34,7 @@ final class DocumentsHandler implements HttpHandler {
     this.upload = new FileUpload(factory);
     this.upload.setSizeMax(limits.maxRequestBytes());
     this.upload.setFileSizeMax(limits.maxFileBytes());
+    this.upload.setFileCountMax(limits.maxFileCount());
   }
 
   @Override
