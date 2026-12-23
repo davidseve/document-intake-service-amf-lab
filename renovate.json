@@ -2,8 +2,10 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "enabledManagers": ["maven"],
   "dependencyDashboard": {
-    "enabled": false
+    "enabled": true
   },
+  "branchPrefix": "renovate-dashboard/",
+  "pruneStaleBranches": false,
   "automerge": false,
   "recreateWhen": "never",
   "packageRules": [
@@ -14,6 +16,7 @@
     {
       "matchPackageNames": ["commons-fileupload:commons-fileupload"],
       "enabled": true,
+      "dependencyDashboardApproval": true,
       "allowedVersions": "/^1[.]5$/"
     }
   ]
