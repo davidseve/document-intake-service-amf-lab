@@ -24,7 +24,7 @@ class IntakeServerTest {
 
   @BeforeEach
   void startServer() throws Exception {
-    server = IntakeServer.start(0, new DocumentStore(storage), new UploadLimits(4096, 1024));
+    server = IntakeServer.start(0, new DocumentStore(storage), new UploadLimits(4096, 1024, 10));
   }
 
   @AfterEach
@@ -121,6 +121,25 @@ class IntakeServerTest {
     } finally {
       broken.stop();
     }
+  }
+
+  @Test
+  void rejectsMoreFilesThanTheLimit() throws Exception {
+    // Uses very small limits (10 files) set in @BeforeEach
+    MultipartBody body = new MultipartBody()
+        .file("document", "a.txt", "first".getBytes(StandardCharsets.UTF_8))
+        .file("document", "b.txt", "second".getBytes(StandardCharsets.UTF_8))
+        .file("document", "c.txt", "third".getBytes(StandardCharsets.UTF_8))
+        .file("document", "d.txt", "fourth".getBytes(StandardCharsets.UTF_8))
+        .file("document", "e.txt", "fifth".getBytes(StandardCharsets.UTF_8))
+        .file("document", "f.txt", "sixth".getBytes(StandardCharsets.UTF_8))
+        .file("document", "g.txt", "seventh".getBytes(StandardCharsets.UTF_8))
+        .file("document", "h.txt", "eighth".getBytes(StandardCharsets.UTF_8))
+        .file("document", "i.txt", "ninth".getBytes(StandardCharsets.UTF_8))
+        .file("document", "j.txt", "tenth".getBytes(StandardCharsets.UTF_8))
+        .file("document", "k.txt", "eleventh".getBytes(StandardCharsets.UTF_8));
+
+    assertEquals(413, post(body).statusCode());
   }
 
   private HttpResponse<String> post(MultipartBody body) throws Exception {
