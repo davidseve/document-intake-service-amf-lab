@@ -5,6 +5,7 @@
     "enabled": true
   },
   "branchPrefix": "renovate-dashboard/",
+  "branchPrefixOld": "renovate-dashboard/",
   "pruneStaleBranches": false,
   "automerge": false,
   "recreateWhen": "never",
