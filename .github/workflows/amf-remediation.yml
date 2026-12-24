@@ -1,36 +1,32 @@
 name: Submit a Renovate PR to AMF
 
 on:
-  pull_request:
-    types: [opened]
-    branches: [main]
   workflow_dispatch:
     inputs:
       pr_number:
         description: Open Renovate pull request to submit
         type: number
         required: true
+      expected_head_sha:
+        description: Renovate commit SHA captured by the dispatcher
+        type: string
+        required: false
 
 permissions:
   pull-requests: read
 
 concurrency:
-  group: amf-rhdp-pr-${{ github.event.pull_request.number || inputs.pr_number }}
+  group: amf-rhdp-pr-${{ inputs.pr_number }}
   cancel-in-progress: false
 
 jobs:
   submit:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.user.login == 'github-actions[bot]' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       startsWith(github.event.pull_request.head.ref, 'renovate-dashboard/'))
     runs-on: ubuntu-latest
     environment: rhdp
     env:
       GH_TOKEN: ${{ github.token }}
-      PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
-      EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ inputs.pr_number }}
+      EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
       MTA_HUB_URL: ${{ vars.MTA_HUB_URL }}
       MTA_APP_ID: ${{ vars.MTA_APP_ID }}
       MTA_ADVISORY_ID: ${{ vars.MTA_ADVISORY_ID }}
@@ -52,8 +48,9 @@ jobs:
             .base.ref == "main" and .base.repo.full_name == $repo and
             .head.repo.full_name == $repo and (.head.ref | startswith("renovate-dashboard/"))
           ' <<<"$pr" >/dev/null
-          head_sha=$(jq -er .head.sha <<<"$pr")
-          [[ $head_sha =~ ^[0-9a-f]{40}$ && ( -z $EVENT_HEAD_SHA || $head_sha == "$EVENT_HEAD_SHA" ) ]]
+          current_head=$(jq -er .head.sha <<<"$pr")
+          head_sha=${EXPECTED_HEAD_SHA:-$current_head}
+          [[ $head_sha =~ ^[0-9a-f]{40}$ ]]
           name="amf-$MTA_APP_ID-pr-$PR_NUMBER-${head_sha:0:12}"
 
           scratch=$(mktemp -d)
@@ -77,8 +74,12 @@ jobs:
             *) printf 'Hub returned HTTP %s when checking the workflow run.\n' "$status" >&2; exit 1 ;;
           esac
 
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" |
-            jq -e 'map(.filename) == ["pom.xml"]' >/dev/null
+          if [[ $current_head != "$head_sha" ]]; then
+            printf 'PR #%s no longer points to the dispatched commit.\n' "$PR_NUMBER" >&2
+            exit 1
+          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" |
+            jq -se '[.[][] | .filename] == ["pom.xml"]' >/dev/null
           curl -q --proto '=https' --fail --silent --show-error --max-time 20 \
             "https://api.osv.dev/v1/vulns/$MTA_ADVISORY_ID" |
             jq -ce --arg id "$MTA_ADVISORY_ID" '
