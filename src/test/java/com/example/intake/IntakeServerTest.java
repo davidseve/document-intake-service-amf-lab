@@ -24,7 +24,7 @@ class IntakeServerTest {
 
   @BeforeEach
   void startServer() throws Exception {
-    server = IntakeServer.start(0, new DocumentStore(storage), new UploadLimits(4096, 1024));
+    server = IntakeServer.start(0, new DocumentStore(storage), new UploadLimits(4096, 1024, 10));
   }
 
   @AfterEach
@@ -79,6 +79,30 @@ class IntakeServerTest {
     assertEquals(413, post(body).statusCode());
     try (var files = Files.list(storage)) {
       assertEquals(0, files.count());
+    }
+  }
+
+  @Test
+  void rejectsWhenFileCountExceedsDefaultLimit() throws Exception {
+    // UploadLimit.DEFAULT.maxFileCount() is 100 files - using that limit here
+    IntakeServer serverWithDefaultLimits = IntakeServer.start(0, new DocumentStore(storage),
+        new UploadLimits(4096, 1024, UploadLimits.DEFAULT.maxFileCount()));
+    try {
+      MultipartBody body = new MultipartBody();
+      // Add 101 files (exceeds default limit of 100)
+      for (int i = 0; i <= UploadLimits.DEFAULT.maxFileCount(); i++) {
+        body.file("document", "file" + i + ".txt", ("content" + i).getBytes(StandardCharsets.UTF_8));
+      }
+
+      HttpRequest request = HttpRequest.newBuilder(
+              URI.create("http://localhost:" + serverWithDefaultLimits.port() + "/documents"))
+          .header("Content-Type", body.contentType())
+          .POST(body.publisher())
+          .build();
+
+      assertEquals(413, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    } finally {
+      serverWithDefaultLimits.stop();
     }
   }
 
